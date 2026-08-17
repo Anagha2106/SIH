@@ -1,0 +1,82 @@
+{
+  "Pseudoliparis swirei": {
+    "domain": "Eukaryota",
+    "phylum": "Chordata",
+    "class": "Actinopterygii",
+    "order": "Scorpaeniformes",
+    "family": "Liparidae",
+    "genus": "Pseudoliparis",
+    "species": "Pseudoliparis swirei",
+    "rank": "Species"
+  },
+  "Bassozetus compressus": {
+    "domain": "Eukaryota",
+    "phylum": "Chordata",
+    "class": "Actinopterygii",
+    "order": "Ophidiiformes",
+    "family": "Ophidiidae",
+    "genus": "Bassozetus",
+    "species": "Bassozetus compressus",
+    "rank": "Species"
+  },
+  "Coryphaenoides armatus": {
+    "domain": "Eukaryota",
+    "phylum": "Chordata",
+    "class": "Actinopterygii",
+    "order": "Gadiformes",
+    "family": "Macrouridae",
+    "genus": "Coryphaenoides",
+    "species": "Coryphaenoides armatus",
+    "rank": "Species"
+  },
+  "Bentocodon pedunculata": {
+    "domain": "Eukaryota",
+    "phylum": "Cnidaria",
+    "class": "Hydrozoa",
+    "order": "Trachymedusae",
+    "family": "Rhopalonematidae",
+    "genus": "Bentocodon",
+    "species": "Bentocodon pedunculata",
+    "rank": "Species"
+  },
+  "Chrysogorgia sp. DS-1": {
+    "domain": "Eukaryota",
+    "phylum": "Cnidaria",
+    "class": "Anthozoa",
+    "order": "Alcyonacea",
+    "family": "Chrysogorgiidae",
+    "genus": "Chrysogorgia",
+    "species": "Chrysogorgia sp. DS-1",
+    "rank": "Species"
+  },
+  "Hirondellea gigas": {
+    "domain": "Eukaryota",
+    "phylum": "Arthropoda",
+    "class": "Malacostraca",
+    "order": "Amphipoda",
+    "family": "Uristidae",
+    "genus": "Hirondellea",
+    "species": "Hirondellea gigas",
+    "rank": "Species"
+  },
+  "Eurythenes gryllus": {
+    "domain": "Eukaryota",
+    "phylum": "Arthropoda",
+    "class": "Malacostraca",
+    "order": "Amphipoda",
+    "family": "Eurytheneidae",
+    "genus": "Eurythenes",
+    "species": "Eurythenes gryllus",
+    "rank": "Species"
+  },
+  "Euplectella aspergillum": {
+    "domain": "Eukaryota",
+    "phylum": "Porifera",
+    "class": "Hexactinellida",
+    "order": "Lyssacinosida",
+    "family": "Euplectellidae",
+    "genus": "Euplectella",
+    "species": "Euplectella aspergillum",
+    "rank": "Species"
+  }
+}

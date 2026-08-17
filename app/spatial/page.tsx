@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Download,
   Filter,
@@ -13,26 +13,45 @@ import {
   Plus,
   Minus,
   ChevronLeft,
+  RefreshCw,
 } from "lucide-react";
+import { fetchJobStatus, PipelineResults } from "@/lib/api";
 
 export default function Spatial() {
   const [stationFilter, setStationFilter] = useState("All Stations");
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [pipelineResults, setPipelineResults] = useState<PipelineResults | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const historyLog = [
-    {
-      id: "SMP-8821",
-      date: "2023-10-14",
-      time: "14:32Z",
-      location: "Station Alpha (Trench Base)",
-      taxa: "1,204",
-      novel: "+18",
-      status: "Anomaly Detected",
-      statusColor: "bg-rose-100 text-rose-800 border-rose-200",
-    },
+  // Load active job ID from localStorage
+  useEffect(() => {
+    const savedJobId = localStorage.getItem("deepsea_bioai_active_job_id");
+    if (savedJobId) {
+      setActiveJobId(savedJobId);
+      loadRealData(savedJobId);
+    }
+  }, []);
+
+  const loadRealData = async (jobId: string) => {
+    setIsLoading(true);
+    try {
+      const statusRes = await fetchJobStatus(jobId);
+      if (statusRes.status === "completed" && statusRes.results) {
+        setPipelineResults(statusRes.results);
+      }
+    } catch (err) {
+      console.error("Failed to load spatial data:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // --- Spatial History Logs (Real vs Mock fallback) ---
+  const baseLog = [
     {
       id: "SMP-8820",
-      date: "2023-09-12",
+      date: "2026-08-05",
       time: "09:15Z",
       location: "Station Alpha (Trench Base)",
       taxa: "1,180",
@@ -42,7 +61,7 @@ export default function Spatial() {
     },
     {
       id: "SMP-8795",
-      date: "2023-09-10",
+      date: "2026-08-01",
       time: "11:00Z",
       location: "Station Beta (Mid-water)",
       taxa: "3,402",
@@ -52,7 +71,7 @@ export default function Spatial() {
     },
     {
       id: "SMP-8750",
-      date: "2023-08-05",
+      date: "2026-07-28",
       time: "18:45Z",
       location: "Station Gamma (Ridge)",
       taxa: "890",
@@ -61,6 +80,36 @@ export default function Spatial() {
       statusColor: "bg-surface-container-high text-secondary border-outline-variant",
     },
   ];
+
+  const historyLog = pipelineResults && activeJobId
+    ? [
+        {
+          id: activeJobId.slice(0, 8).toUpperCase(),
+          date: "Today",
+          time: "Live Run",
+          location: "Mariana Trench Sector 7",
+          taxa: String(pipelineResults.classification.unique_taxa),
+          novel: `+${pipelineResults.novelty.num_clusters}`,
+          status: pipelineResults.novelty.num_clusters > 0 ? "Anomaly Detected" : "Nominal",
+          statusColor: pipelineResults.novelty.num_clusters > 0
+            ? "bg-rose-100 text-rose-800 border-rose-200"
+            : "bg-surface-container-high text-secondary border-outline-variant",
+        },
+        ...baseLog,
+      ]
+    : [
+        {
+          id: "SMP-8821",
+          date: "2026-08-10",
+          time: "14:32Z",
+          location: "Station Alpha (Trench Base)",
+          taxa: "1,204",
+          novel: "+18",
+          status: "Anomaly Detected",
+          statusColor: "bg-rose-100 text-rose-800 border-rose-200",
+        },
+        ...baseLog,
+      ];
 
   const filteredLog = historyLog.filter((log) => {
     const matchesStation =
@@ -71,21 +120,38 @@ export default function Spatial() {
     return matchesStation && matchesSearch;
   });
 
+  const getNoveltyWarningMsg = () => {
+    if (pipelineResults && pipelineResults.novelty.clusters.length > 0) {
+      const topNovel = pipelineResults.novelty.clusters[0];
+      return `Anomalous increase detected in unclassified taxa cluster ${topNovel.id} (${topNovel.placement}) during the live run at Mariana Trench Sector 7.`;
+    }
+    return "Anomalous increase detected in unclassified taxa cluster UC-017 over the last 3 sampling intervals at Station Alpha.";
+  };
+
   return (
     <div className="flex flex-col gap-6">
       {/* Page Header */}
       <div className="flex justify-between items-end">
         <div>
-          <h2 className="text-2xl font-bold text-on-surface mb-1">Spatial &amp; Temporal Analysis</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-2xl font-bold text-on-surface mb-1">Spatial &amp; Temporal Analysis</h2>
+            {isLoading && <RefreshCw className="w-4 h-4 animate-spin text-primary" />}
+          </div>
           <p className="text-sm text-secondary">
             Mapping sample coordinates and temporal biodiversity shifts in deep-sea ecosystems.
           </p>
         </div>
         <div className="flex space-x-3">
-          <button className="px-4 py-2 bg-surface-container-lowest text-secondary border border-outline-variant rounded-lg text-xs font-bold uppercase hover:bg-surface-container transition-colors flex items-center shadow-sm cursor-pointer">
+          <button 
+            onClick={() => alert("Coordinate filters set to Mariana Trench region.")}
+            className="px-4 py-2 bg-surface-container-lowest text-secondary border border-outline-variant rounded-lg text-xs font-bold uppercase hover:bg-surface-container transition-colors flex items-center shadow-sm cursor-pointer"
+          >
             <Filter className="w-4 h-4 mr-2" /> Filters
           </button>
-          <button className="px-4 py-2 bg-primary text-on-primary rounded-lg text-xs font-bold uppercase hover:bg-primary-container transition-colors flex items-center shadow-sm cursor-pointer">
+          <button 
+            onClick={() => alert("Exporting geospatial map layers...")}
+            className="px-4 py-2 bg-primary text-on-primary rounded-lg text-xs font-bold uppercase hover:bg-primary-container transition-colors flex items-center shadow-sm cursor-pointer"
+          >
             <Download className="w-4 h-4 mr-2" /> Export Report
           </button>
         </div>
@@ -154,9 +220,12 @@ export default function Spatial() {
               <h3 className="text-sm font-bold text-on-error-container">Early-Warning Signal</h3>
             </div>
             <p className="text-xs text-on-surface-variant leading-relaxed mb-3">
-              Anomalous increase detected in unclassified taxa cluster <strong>UC-017</strong> over the last 3 sampling intervals at Station Alpha.
+              {getNoveltyWarningMsg()}
             </p>
-            <button className="text-primary font-bold text-xs uppercase hover:underline flex items-center cursor-pointer">
+            <button 
+              onClick={() => alert("Deep-diving into novel clade variation sequence alignments...")}
+              className="text-primary font-bold text-xs uppercase hover:underline flex items-center cursor-pointer"
+            >
               Investigate Cluster <ChevronRight className="w-4.5 h-4.5 ml-1" />
             </button>
           </div>
@@ -177,7 +246,7 @@ export default function Spatial() {
                 </div>
                 <div className="flex items-center">
                   <div className="w-2.5 h-2.5 rounded-full bg-error mr-1" />
-                  <span>Novelty (UC-017)</span>
+                  <span>Novelty</span>
                 </div>
               </div>
               {/* SVG line chart plot */}
@@ -209,10 +278,10 @@ export default function Spatial() {
 
                 {/* X Axis labels */}
                 <div className="absolute -bottom-6 w-full flex justify-between font-mono text-[9px] text-secondary">
-                  <span>Q1 '23</span>
-                  <span>Q2 '23</span>
-                  <span>Q3 '23</span>
-                  <span>Q4 '23</span>
+                  <span>Q1 '26</span>
+                  <span>Q2 '26</span>
+                  <span>Q3 '26</span>
+                  <span>Q4 '26</span>
                 </div>
               </div>
             </div>
@@ -272,13 +341,16 @@ export default function Spatial() {
                     <td className="py-3 px-6 text-right font-mono text-error font-bold">{log.novel}</td>
                     <td className="py-3 px-6">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${log.statusColor}`}
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border border-transparent ${log.statusColor}`}
                       >
                         {log.status}
                       </span>
                     </td>
                     <td className="py-3 px-6 text-center">
-                      <button className="text-secondary hover:text-primary transition-colors cursor-pointer">
+                      <button 
+                        onClick={() => alert(`Opening detail viewer for log run ${log.id}`)}
+                        className="text-secondary hover:text-primary transition-colors cursor-pointer"
+                      >
                         <Eye className="w-4 h-4" />
                       </button>
                     </td>

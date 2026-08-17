@@ -1,5 +1,6 @@
 "use client";
 
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -12,61 +13,118 @@ import {
   Sparkles,
   ChevronRight,
   TrendingUp,
+  RefreshCw,
 } from "lucide-react";
+import { fetchJobStatus, PipelineResults } from "@/lib/api";
 
 export default function Dashboard() {
   const router = useRouter();
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [pipelineResults, setPipelineResults] = useState<PipelineResults | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Load active job ID from localStorage
+  useEffect(() => {
+    const savedJobId = localStorage.getItem("deepsea_bioai_active_job_id");
+    if (savedJobId) {
+      setActiveJobId(savedJobId);
+      loadRealData(savedJobId);
+    }
+  }, []);
+
+  const loadRealData = async (jobId: string) => {
+    setIsLoading(true);
+    try {
+      const statusRes = await fetchJobStatus(jobId);
+      if (statusRes.status === "completed" && statusRes.results) {
+        setPipelineResults(statusRes.results);
+      }
+    } catch (err) {
+      console.error("Failed to load real analysis data:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleClearActiveJob = () => {
+    localStorage.removeItem("deepsea_bioai_active_job_id");
+    setActiveJobId(null);
+    setPipelineResults(null);
+  };
+
+  // --- Data Mapping (Real vs Mock fallback) ---
+
+  // 1. Bento Grid Metrics
+  const totalSeqValue = pipelineResults 
+    ? `${(pipelineResults.file_info.raw_count / 1000).toFixed(1)}K` 
+    : "1.2M";
+  const classifiedPct = pipelineResults 
+    ? `${Math.round(pipelineResults.classification.classification_rate * 100)}%`
+    : "85%";
+  const unclassifiedPct = pipelineResults
+    ? `${Math.round(pipelineResults.abundance.unclassified_percentage)}%`
+    : "15%";
+  const novelTaxaValue = pipelineResults
+    ? String(pipelineResults.novelty.num_clusters)
+    : "42";
+  const detectedTaxaValue = pipelineResults
+    ? String(pipelineResults.classification.unique_taxa)
+    : "1,240";
+  const biodiversityValue = pipelineResults
+    ? String(pipelineResults.biodiversity.shannon)
+    : "0.82";
 
   const metrics = [
     {
       title: "Total Sequences",
-      value: "1.2M",
+      value: totalSeqValue,
       icon: Database,
       color: "text-primary",
       borderColor: "hover:border-primary",
     },
     {
       title: "Classified",
-      value: "85%",
+      value: classifiedPct,
       icon: CheckCircle2,
       color: "text-emerald-600",
       borderColor: "hover:border-emerald-600",
     },
     {
       title: "Unclassified",
-      value: "15%",
+      value: unclassifiedPct,
       icon: HelpCircle,
       color: "text-amber-600",
       borderColor: "hover:border-amber-600",
     },
     {
       title: "Novel Taxa",
-      value: "42",
+      value: novelTaxaValue,
       icon: AlertTriangle,
       color: "text-tertiary-container",
       borderColor: "border-l-4 border-l-tertiary-container hover:border-tertiary-container",
     },
     {
       title: "Detected Taxa",
-      value: "1,240",
+      value: detectedTaxaValue,
       icon: FolderGit2,
       color: "text-primary",
       borderColor: "hover:border-primary",
     },
     {
-      title: "Biodiversity",
-      value: "0.82",
+      title: "Biodiversity (H')",
+      value: biodiversityValue,
       icon: Sparkles,
       color: "text-emerald-500",
       borderColor: "hover:border-emerald-500",
     },
   ];
 
+  // 2. Novelty Pipeline Steps
   const steps = [
     {
       step: "Step 1",
       title: "Unmatched Sequences",
-      description: "Filter out known taxa.",
+      description: pipelineResults ? `Isolated ${pipelineResults.abundance.unclassified_reads} reads.` : "Filter out known taxa.",
       active: false,
     },
     {
@@ -78,7 +136,7 @@ export default function Dashboard() {
     {
       step: "Step 3",
       title: "Clustering & Novelty",
-      description: "Group and score potential novel taxa.",
+      description: pipelineResults ? `Identified ${pipelineResults.novelty.num_clusters} candidate clades.` : "Group and score potential novel taxa.",
       active: true,
     },
     {
@@ -89,15 +147,48 @@ export default function Dashboard() {
     },
   ];
 
-  const abundanceData = [
-    { name: "Vibrio sp. DS-1", percentage: 24, color: "bg-primary" },
-    { name: "Alteromonas macleodii", percentage: 18, color: "bg-primary" },
-    { name: "Pseudoalteromonas", percentage: 12, color: "bg-tertiary-container" },
-    { name: "Prochlorococcus", percentage: 9, color: "bg-outline" },
-    { name: "Synechococcus", percentage: 5, color: "bg-outline-variant" },
-  ];
+  // 3. Donut chart proportions (Phylum level)
+  const donutPhyla = pipelineResults
+    ? pipelineResults.abundance.rank_abundances.phylum?.slice(0, 3) || []
+    : [];
+  
+  const getDonutStyle = () => {
+    if (!pipelineResults || donutPhyla.length === 0) {
+      return "border-t-primary border-r-tertiary-container border-b-secondary-container";
+    }
+    return "border-t-primary border-r-primary-container border-b-outline-variant";
+  };
 
-  const recentAnalyses = [
+  const donutLabels = pipelineResults && donutPhyla.length > 0
+    ? [
+        { name: donutPhyla[0]?.name || "N/A", color: "bg-primary", pct: donutPhyla[0]?.percentage },
+        { name: donutPhyla[1]?.name || "N/A", color: "bg-primary-container", pct: donutPhyla[1]?.percentage },
+        { name: donutPhyla[2]?.name || "N/A", color: "bg-outline-variant", pct: donutPhyla[2]?.percentage },
+      ]
+    : [
+        { name: "Proteobacteria", color: "bg-primary", pct: 42.5 },
+        { name: "Cyanobacteria", color: "bg-tertiary-container", pct: 28.1 },
+        { name: "Other", color: "bg-secondary-container", pct: 29.4 },
+      ];
+
+  // 4. Abundance Progress Bars (Top 5 Taxa)
+  const colors = ["bg-primary", "bg-primary", "bg-tertiary-container", "bg-outline", "bg-outline-variant"];
+  const abundanceData = pipelineResults
+    ? pipelineResults.abundance.top_taxa.slice(0, 5).map((taxon, idx) => ({
+        name: taxon.name,
+        percentage: Math.round(taxon.percentage),
+        color: colors[idx] || "bg-outline",
+      }))
+    : [
+        { name: "Vibrio sp. DS-1", percentage: 24, color: "bg-primary" },
+        { name: "Alteromonas macleodii", percentage: 18, color: "bg-primary" },
+        { name: "Pseudoalteromonas", percentage: 12, color: "bg-tertiary-container" },
+        { name: "Prochlorococcus", percentage: 9, color: "bg-outline" },
+        { name: "Synechococcus", percentage: 5, color: "bg-outline-variant" },
+      ];
+
+  // 5. Recent Analyses Table (Prepend the active job if loaded)
+  const baseAnalyses = [
     {
       id: "MAR-2023-A1",
       date: "Oct 24, 2023",
@@ -116,32 +207,67 @@ export default function Dashboard() {
       status: "Complete",
       statusColor: "bg-secondary-container text-on-secondary-container",
     },
-    {
-      id: "ATL-2023-C3",
-      date: "Oct 20, 2023",
-      sequences: "1.1M",
-      taxa: "845",
-      novel: "28",
-      status: "Reviewing",
-      statusColor: "bg-primary-fixed text-on-primary-fixed",
-    },
   ];
+
+  const recentAnalyses = pipelineResults && activeJobId
+    ? [
+        {
+          id: activeJobId.slice(0, 8).toUpperCase(),
+          date: "Today",
+          sequences: totalSeqValue,
+          taxa: detectedTaxaValue,
+          novel: novelTaxaValue,
+          status: "Complete",
+          statusColor: "bg-emerald-100 text-emerald-800 border-emerald-200",
+        },
+        ...baseAnalyses,
+      ]
+    : [
+        ...baseAnalyses,
+        {
+          id: "ATL-2023-C3",
+          date: "Oct 20, 2023",
+          sequences: "1.1M",
+          taxa: "845",
+          novel: "28",
+          status: "Reviewing",
+          statusColor: "bg-primary-fixed text-on-primary-fixed",
+        },
+      ];
 
   return (
     <div className="flex flex-col gap-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-on-surface tracking-tight">Overview</h2>
-          <p className="text-sm text-secondary mt-1">High-level summary of all sequenced data.</p>
+          <div className="flex items-center gap-2">
+            <h2 className="text-2xl font-bold text-on-surface tracking-tight">Overview</h2>
+            {isLoading && <RefreshCw className="w-4 h-4 animate-spin text-primary" />}
+          </div>
+          <p className="text-sm text-secondary mt-1">
+            {pipelineResults 
+              ? `Displaying results from active analysis job: ${pipelineResults.file_info.filename}` 
+              : "High-level summary of all sequenced data."}
+          </p>
         </div>
-        <button
-          onClick={() => router.push("/new-analysis")}
-          className="bg-primary hover:bg-primary-container text-white px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 w-fit transition-colors shadow-sm cursor-pointer"
-        >
-          <Play className="w-4 h-4 fill-white" />
-          Run New Analysis
-        </button>
+        
+        <div className="flex items-center gap-3">
+          {activeJobId && (
+            <button
+              onClick={handleClearActiveJob}
+              className="px-4 py-2 border border-outline-variant hover:bg-surface-container rounded-lg text-xs font-bold text-secondary uppercase cursor-pointer"
+            >
+              Clear Live Session
+            </button>
+          )}
+          <button
+            onClick={() => router.push("/new-analysis")}
+            className="bg-primary hover:bg-primary-container text-white px-5 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 w-fit transition-colors shadow-sm cursor-pointer"
+          >
+            <Play className="w-4 h-4 fill-white" />
+            Run New Analysis
+          </button>
+        </div>
       </div>
 
       {/* Bento Grid: Summary Metrics */}
@@ -207,33 +333,30 @@ export default function Dashboard() {
             </div>
             <div className="flex-1 flex items-center justify-center min-h-[200px] relative">
               {/* Circular SVG Donut Chart */}
-              <div className="w-40 h-40 rounded-full border-[16px] border-surface-container-low border-t-primary border-r-tertiary-container border-b-secondary-container relative flex items-center justify-center">
+              <div className={`w-40 h-40 rounded-full border-[16px] border-surface-container-low relative flex items-center justify-center ${getDonutStyle()}`}>
                 <span className="text-base font-bold text-on-surface">Phyla</span>
               </div>
             </div>
-            <div className="flex justify-center gap-4 mt-4 text-xs font-medium text-secondary">
-              <div className="flex items-center gap-1">
-                <div className="w-2.5 h-2.5 rounded-full bg-primary" /> Proteobacteria
-              </div>
-              <div className="flex items-center gap-1">
-                <div className="w-2.5 h-2.5 rounded-full bg-tertiary-container" /> Cyanobacteria
-              </div>
-              <div className="flex items-center gap-1">
-                <div className="w-2.5 h-2.5 rounded-full bg-secondary-container" /> Other
-              </div>
+            <div className="flex flex-wrap justify-center gap-4 mt-4 text-xs font-medium text-secondary">
+              {donutLabels.map((lbl, idx) => (
+                <div key={idx} className="flex items-center gap-1">
+                  <div className={`w-2.5 h-2.5 rounded-full ${lbl.color}`} /> 
+                  <span className="truncate max-w-[80px]" title={lbl.name}>{lbl.name}</span> ({Math.round(lbl.pct || 0)}%)
+                </div>
+              ))}
             </div>
           </div>
 
           {/* Abundance Progress Bars */}
           <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm p-5 flex flex-col">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="font-semibold text-on-surface">Top 5 Relative Abundance</h3>
+              <h3 className="font-semibold text-on-surface">Top Relative Abundance</h3>
             </div>
             <div className="flex-grow flex flex-col justify-center gap-4">
               {abundanceData.map((item, idx) => (
                 <div key={idx}>
                   <div className="flex justify-between text-xs mb-1 font-mono text-secondary">
-                    <span className="font-semibold">{item.name}</span>
+                    <span className="font-semibold truncate max-w-[150px]">{item.name}</span>
                     <span>{item.percentage}%</span>
                   </div>
                   <div className="w-full bg-surface-container-low h-2 rounded-full overflow-hidden">
@@ -255,7 +378,7 @@ export default function Dashboard() {
           <h3 className="font-bold text-on-surface">Recent Analyses</h3>
           <button
             onClick={() => router.push("/taxonomy")}
-            className="text-primary text-sm font-semibold hover:underline flex items-center gap-1"
+            className="text-primary text-sm font-semibold hover:underline flex items-center gap-1 cursor-pointer"
           >
             View All <ChevronRight className="w-4 h-4" />
           </button>
@@ -273,9 +396,9 @@ export default function Dashboard() {
               </tr>
             </thead>
             <tbody className="text-sm text-on-surface divide-y divide-outline-variant/30">
-              {recentAnalyses.map((analysis) => (
+              {recentAnalyses.map((analysis, index) => (
                 <tr
-                  key={analysis.id}
+                  key={index}
                   className="hover:bg-surface-container-low/50 transition-colors"
                 >
                   <td className="py-3.5 px-6 font-mono text-primary font-bold">

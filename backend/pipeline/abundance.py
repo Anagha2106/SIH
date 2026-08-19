@@ -81,6 +81,6 @@ def estimate_abundance(
         "classification_rate": round(total_classified / len(results), 4) if len(results) > 0 else 0.0,
         "unclassified_percentage": round(unclassified_pct, 2),
         "normalization_method": normalization_method,
-        "top_taxa": top_abundance_list[:10],  # Top 10 taxa
+        "top_taxa": top_abundance_list,  # Return all classified taxa for biodiversity calculations
         "rank_abundances": rank_abundances
     }

@@ -33,10 +33,11 @@ app.add_middleware(
 )
 
 # Setup directories
-BASE_DIR = os.path.abspath("d:/SIH_2026/SIH")
-UPLOAD_DIR = os.path.join(BASE_DIR, "data/uploads")
-RESULTS_DIR = os.path.join(BASE_DIR, "data/results")
-MODEL_DIR = os.path.join(BASE_DIR, "backend/models")
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(CURRENT_DIR) # parent of backend is SIH root
+UPLOAD_DIR = os.path.join(BASE_DIR, "data", "uploads")
+RESULTS_DIR = os.path.join(BASE_DIR, "data", "results")
+MODEL_DIR = os.path.join(BASE_DIR, "backend", "models")
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(RESULTS_DIR, exist_ok=True)

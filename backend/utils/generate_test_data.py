@@ -169,8 +169,13 @@ def generate_all_test_assets():
     """Wrapper to generate reference DB, train classifier, and build test sample."""
     print("Generating synthetic test assets for DeepSea BioAI platform...")
     
+    # Calculate base directories
+    CURRENT_DIR = os.path.dirname(os.path.abspath(__file__)) # utils folder
+    BACKEND_DIR = os.path.dirname(CURRENT_DIR) # backend folder
+    BASE_DIR = os.path.dirname(BACKEND_DIR) # SIH root
+    
     # 1. Generate Ref DB
-    ref_dir = os.path.abspath("d:/SIH_2026/SIH/data/references")
+    ref_dir = os.path.join(BASE_DIR, "data", "references")
     ref_seqs, taxon_labels, taxonomy_lineages = generate_reference_db(ref_dir)
     print(f"Generated {len(ref_seqs)} reference sequences representing {len(set(taxon_labels))} species.")
 
@@ -179,13 +184,13 @@ def generate_all_test_assets():
     classifier = TaxonomicClassifier(confidence_threshold=0.7)
     train_summary = classifier.train(ref_seqs, taxon_labels, taxonomy_lineages)
     
-    model_dir = os.path.abspath("d:/SIH_2026/SIH/backend/models")
+    model_dir = os.path.join(BASE_DIR, "backend", "models")
     classifier.save(model_dir)
     print(f"Trained and saved model to {model_dir}")
     print(f"Summary: {train_summary}")
 
     # 3. Generate test sample FASTQ file
-    test_dir = os.path.abspath("d:/SIH_2026/SIH/data/test")
+    test_dir = os.path.join(BASE_DIR, "data", "test")
     fastq_path = os.path.join(test_dir, "sample_edna.fastq")
     generate_test_sample_fastq(fastq_path)
     print(f"Generated raw test sample FASTQ file at {fastq_path}")

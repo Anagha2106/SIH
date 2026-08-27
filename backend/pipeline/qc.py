@@ -16,11 +16,11 @@ from backend.utils.sequence_io import SequenceRecord
 @dataclass
 class QCConfig:
     """Configuration for quality control parameters."""
-    min_length: int = 100
-    max_length: int = 2000
+    min_length: int = 50
+    max_length: int = 10000
     min_quality: float = 20.0          # Minimum mean PHRED score
-    max_ambiguous_bases: int = 5       # Maximum N's allowed
-    max_homopolymer_length: int = 8    # Max consecutive same-base run
+    max_ambiguous_bases: int = 50      # Maximum N/ambiguous bases allowed
+    max_homopolymer_length: int = 25   # Max consecutive same-base run
     dereplicate: bool = True           # Remove exact duplicates
     trim_primers: bool = False         # Trim known primer sequences
     primer_forward: str = ""

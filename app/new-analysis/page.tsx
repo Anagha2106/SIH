@@ -257,7 +257,7 @@ export default function NewAnalysis() {
                   type="file"
                   ref={fileInputRef}
                   onChange={handleFileChange}
-                  accept=".fasta,.fastq,.fa,.fq,.gz"
+                  accept=".fasta,.fastq,.fa,.fq,.fna,.faa,.txt,.gz"
                   className="hidden"
                 />
                 
@@ -284,7 +284,7 @@ export default function NewAnalysis() {
                       Drag and drop sequence file here
                     </p>
                     <p className="text-xs text-secondary font-mono mb-4">
-                      Supported formats: .fasta, .fastq, .gz
+                      Supported formats: .fasta, .fastq, .fa, .fna, .gz
                     </p>
                     <button className="px-4 py-1.5 rounded-full bg-surface-variant text-on-surface-variant text-[11px] font-bold uppercase group-hover:bg-primary-container group-hover:text-on-primary transition-colors">
                       Browse Files

@@ -66,22 +66,41 @@ def detect_format(filepath: str) -> str:
     open_fn = gzip.open if filepath.endswith(".gz") else open
     mode = "rt" if filepath.endswith(".gz") else "r"
 
-    with open_fn(filepath, mode) as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            if line.startswith(">"):
-                return "fasta"
-            elif line.startswith("@"):
-                return "fastq"
-            else:
-                return "unknown"
+    try:
+        with open_fn(filepath, mode, encoding="utf-8-sig", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                # Handle FASTA (starts with '>') or FASTQ (starts with '@')
+                if line.startswith(">"):
+                    return "fasta"
+                elif line.startswith("@"):
+                    return "fastq"
+                else:
+                    return "unknown"
+    except Exception:
+        return "unknown"
     return "unknown"
 
 
+def _clean_sequence(raw_seq: str) -> str:
+    """Normalize sequence string: uppercase, RNA U->T, remove gaps and whitespace."""
+    return (
+        raw_seq.upper()
+        .replace("U", "T")
+        .replace("-", "")
+        .replace(".", "")
+        .replace("~", "")
+        .replace(" ", "")
+        .replace("\t", "")
+        .replace("\r", "")
+        .replace("\n", "")
+    )
+
+
 def parse_fasta(filepath: str) -> Generator[SequenceRecord, None, None]:
-    """Parse a FASTA file and yield SequenceRecord objects."""
+    """Parse a FASTA file and yield SequenceRecord objects with robust encoding and character cleaning."""
     open_fn = gzip.open if filepath.endswith(".gz") else open
     mode = "rt" if filepath.endswith(".gz") else "r"
 
@@ -89,7 +108,7 @@ def parse_fasta(filepath: str) -> Generator[SequenceRecord, None, None]:
     current_desc = ""
     current_seq_parts: list[str] = []
 
-    with open_fn(filepath, mode) as f:
+    with open_fn(filepath, mode, encoding="utf-8-sig", errors="replace") as f:
         for line in f:
             line = line.strip()
             if not line:
@@ -98,46 +117,50 @@ def parse_fasta(filepath: str) -> Generator[SequenceRecord, None, None]:
             if line.startswith(">"):
                 # Yield previous record if exists
                 if current_id is not None:
+                    cleaned_seq = _clean_sequence("".join(current_seq_parts))
                     yield SequenceRecord(
                         id=current_id,
                         description=current_desc,
-                        sequence="".join(current_seq_parts),
+                        sequence=cleaned_seq,
                     )
 
-                # Parse new header
-                header = line[1:]  # Remove '>'
+                # Parse new header (remove leading '>')
+                header = line.lstrip(">").strip()
                 parts = header.split(None, 1)
-                current_id = parts[0] if parts else ""
+                current_id = parts[0] if parts else "unnamed_seq"
                 current_desc = parts[1] if len(parts) > 1 else ""
                 current_seq_parts = []
             else:
-                current_seq_parts.append(line.upper())
+                current_seq_parts.append(line)
 
     # Yield last record
     if current_id is not None:
+        cleaned_seq = _clean_sequence("".join(current_seq_parts))
         yield SequenceRecord(
             id=current_id,
             description=current_desc,
-            sequence="".join(current_seq_parts),
+            sequence=cleaned_seq,
         )
 
 
 def parse_fastq(filepath: str) -> Generator[SequenceRecord, None, None]:
-    """Parse a FASTQ file and yield SequenceRecord objects."""
+    """Parse a FASTQ file and yield SequenceRecord objects with robust encoding."""
     open_fn = gzip.open if filepath.endswith(".gz") else open
     mode = "rt" if filepath.endswith(".gz") else "r"
 
-    with open_fn(filepath, mode) as f:
+    with open_fn(filepath, mode, encoding="utf-8-sig", errors="replace") as f:
         while True:
             # Line 1: Header
-            header = f.readline().strip()
+            header = f.readline()
             if not header:
                 break
-            if not header.startswith("@"):
+            header = header.strip()
+            if not header or not header.startswith("@"):
                 continue
 
             # Line 2: Sequence
-            sequence = f.readline().strip().upper()
+            raw_seq = f.readline().strip()
+            sequence = _clean_sequence(raw_seq)
 
             # Line 3: Plus line (separator)
             f.readline()
@@ -146,9 +169,9 @@ def parse_fastq(filepath: str) -> Generator[SequenceRecord, None, None]:
             quality = f.readline().strip()
 
             # Parse header
-            header_content = header[1:]  # Remove '@'
+            header_content = header.lstrip("@").strip()
             parts = header_content.split(None, 1)
-            seq_id = parts[0] if parts else ""
+            seq_id = parts[0] if parts else "unnamed_seq"
             desc = parts[1] if len(parts) > 1 else ""
 
             yield SequenceRecord(
@@ -162,6 +185,7 @@ def parse_fastq(filepath: str) -> Generator[SequenceRecord, None, None]:
 def parse_sequence_file(filepath: str) -> ParseResult:
     """
     Auto-detect format and parse a sequence file (FASTA or FASTQ).
+    Handles PR2, SILVA, NCBI, and custom eDNA datasets.
     Returns a ParseResult with all sequences and metadata.
     """
     if not os.path.exists(filepath):
@@ -169,11 +193,13 @@ def parse_sequence_file(filepath: str) -> ParseResult:
 
     fmt = detect_format(filepath)
     if fmt == "unknown":
-        return ParseResult(errors=[f"Unrecognized file format: {filepath}"])
+        return ParseResult(errors=[f"Unrecognized file format: {filepath}. Expected FASTA or FASTQ."])
 
     result = ParseResult(format_detected=fmt)
-
     parser = parse_fasta if fmt == "fasta" else parse_fastq
+
+    # DNA + RNA + standard IUPAC ambiguity codes
+    valid_dna_pattern = re.compile(r"^[ATCGUNRYSWKMBDHV]+$", re.IGNORECASE)
 
     try:
         for record in parser(filepath):
@@ -182,8 +208,8 @@ def parse_sequence_file(filepath: str) -> ParseResult:
                 result.errors.append(f"Empty sequence for record: {record.id}")
                 continue
 
-            # Check for valid DNA characters
-            if not re.match(r"^[ATCGNRYSWKMBDHV]+$", record.sequence):
+            # Check for valid DNA/RNA characters
+            if not valid_dna_pattern.match(record.sequence):
                 result.errors.append(
                     f"Invalid characters in sequence {record.id}"
                 )

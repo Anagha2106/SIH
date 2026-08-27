@@ -34,7 +34,7 @@ FEATURE_DIM = len(KMER_VOCAB)  # 1024
 def extract_kmers(sequence: str, k: int = KMER_K) -> Counter:
     """Extract all k-mers from a sequence and count occurrences."""
     counts = Counter()
-    seq = sequence.upper()
+    seq = sequence.upper().replace("U", "T").replace("-", "").replace(".", "").replace(" ", "")
     for i in range(len(seq) - k + 1):
         kmer = seq[i:i + k]
         # Skip k-mers containing ambiguous bases
